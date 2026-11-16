@@ -2,52 +2,71 @@
   lib,
   stdenv,
   rustPlatform,
-  fetchCrate,
+  fetchFromGitHub,
+
+  pkg-config,
+  protobuf,
+  python3,
 
   fontconfig,
   libGL,
+  libinput,
   libx11,
   libxcursor,
   libxi,
   libxkbcommon,
-  pkg-config,
   qt6,
   rust-jemalloc-sys,
+  seatd,
+  udev,
+  vulkan-loader,
   wayland,
 
-  autoPatchelfHook,
   nix-update-script,
   versionCheckHook,
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "slint-viewer";
-  version = "1.18.1";
+  version = "1.19.0";
 
-  src = fetchCrate {
-    inherit (finalAttrs) pname version;
-    hash = "sha256-MlYBkJl8MupzpTfyjmlLlfpYqFWHg3lll7x87leB5iY=";
+  src = fetchFromGitHub {
+    owner = "slint-ui";
+    repo = "slint";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-IVBiKEQsPgdnEVVgvEOC/6cOFOtdvIm0lUS/RhSEKSY=";
   };
 
-  cargoHash = "sha256-qEXy0uaQFY5fu5Gtpsk+7oW6jtFTK4N/y4aK8ruplI8=";
+  cargoHash = "sha256-5SAXsaKRxITsGHjE3iZkF10cdAonr6h36BOJDVInW38=";
+
+  # fails on `dep:serde`
+  auditable = false;
 
   buildInputs = [
-    qt6.qtbase
-    qt6.qtsvg
+    fontconfig
     fontconfig
     libGL
+    libinput
+    libxkbcommon
+    qt6.qtbase
+    qt6.qtsvg
     rust-jemalloc-sys
+    seatd
+    udev
+    vulkan-loader
   ];
 
   buildFeatures = [ "gettext" ];
 
   nativeBuildInputs = [
     pkg-config
+    protobuf
+    python3
     qt6.wrapQtAppsHook
-  ]
-  ++ lib.optionals stdenv.hostPlatform.isLinux [ autoPatchelfHook ]
-  ++ lib.optionals stdenv.hostPlatform.isDarwin [ rustPlatform.bindgenHook ];
+    rustPlatform.bindgenHook
+  ];
 
-  # stolen from the surfer package
+  # Wayland and X11 libs are required at runtime since winit uses dlopen
+  # (stolen from the surfer package)
   runtimeDependencies = lib.optionals stdenv.hostPlatform.isLinux [
     libGL
     libx11
@@ -57,7 +76,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     wayland
   ];
 
-  # There are no tests
+  # Tests attempt to download skia binaries
   doCheck = false;
   doInstallCheck = true;
   nativeInstallCheckInputs = [ versionCheckHook ];
@@ -67,10 +86,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
   meta = {
     description = "Viewer for .slint files from the Slint Project";
     mainProgram = "slint-viewer";
-    homepage = "https://crates.io/crates/slint-viewer";
-    changelog = "https://github.com/slint-ui/slint/blob/master/CHANGELOG.md";
+    homepage = "https://github.com/slint-ui/slint";
+    changelog = "https://github.com/slint-ui/slint/blob/${finalAttrs.src.rev}/CHANGELOG.md";
     license = lib.licenses.gpl3Only;
-    platforms = lib.platforms.linux ++ lib.platforms.darwin;
+    platforms = lib.platforms.unix;
     maintainers = with lib.maintainers; [ dtomvan ];
+    teams = with lib.teams; [ ngi ];
   };
 })
